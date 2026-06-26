@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ShiftBoard — Duty & Overtime Management</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --navy-950:#0a0f1e; --navy-900:#0f1729; --navy-800:#152238; --navy-700:#1c2d4a; --navy-600:#26395a;
+  --slate-400:#7e8ba3; --slate-300:#a8b3c7; --slate-100:#e7ebf2;
+  --teal:#17b8a6; --amber:#f5a524; --red:#ef5a6f; --blue:#3d8bfd;
+  --glass-bg:rgba(21,34,56,0.55); --glass-border:rgba(255,255,255,0.08);
+  --radius:16px; --font-display:'Sora',sans-serif; --font-body:'Inter',sans-serif; --font-mono:'JetBrains Mono',monospace;
+  --shadow-lg:0 20px 50px -12px rgba(0,0,0,0.5);
+  --bg-grad:radial-gradient(1200px 600px at 10% -10%, rgba(23,184,166,0.12), transparent 60%),
+            radial-gradient(1000px 500px at 100% 0%, rgba(245,165,36,0.10), transparent 60%), var(--navy-950);
+  --panel:var(--glass-bg); --panel-border:var(--glass-border);
+  --text-1:var(--slate-100); --text-2:var(--slate-300); --text-3:var(--slate-400);
+  --card-bg:rgba(255,255,255,0.03);
+}
+[data-theme="light"]{
+  --bg-grad:radial-gradient(1200px 600px at 10% -10%, rgba(23,184,166,0.10), transparent 60%),
+            radial-gradient(1000px 500px at 100% 0%, rgba(245,165,36,0.10), transparent 60%), #eef1f6;
+  --panel:rgba(255,255,255,0.65); --panel-border:rgba(15,23,42,0.08);
+  --text-1:#0f1729; --text-2:#374357; --text-3:#647089;
+  --card-bg:rgba(255,255,255,0.55);
+  --navy-800:#ffffff; --navy-700:#f3f5f9; --navy-600:#e3e8f0; --slate-100:#0f1729;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+html,body{height:100%;}
+body{background:var(--bg-grad); background-attachment:fixed; color:var(--text-1); font-family:var(--font-body); min-height:100vh; transition:background .4s,color .4s; -webkit-font-smoothing:antialiased;}
+::selection{background:var(--teal); color:#04140f;}
+::-webkit-scrollbar{width:8px;height:8px;} ::-webkit-scrollbar-thumb{background:var(--navy-600);border-radius:8px;}
+button{font-family:inherit; cursor:pointer; border:none; background:none; color:inherit;}
+input,select,textarea{font-family:inherit; color:inherit;}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms !important; transition-duration:.01ms !important;}}
+
+.app{display:flex; min-height:100vh;}
+.sidebar{width:240px; flex-shrink:0; background:var(--navy-900); border-right:1px solid var(--panel-border); display:flex; flex-direction:column; padding:24px 16px; position:sticky; top:0; height:100vh; overflow-y:auto; z-index:50;}
+.brand{display:flex; align-items:center; gap:10px; padding:0 8px 28px;}
+.brand-mark{width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg, var(--teal), var(--blue)); display:flex; align-items:center; justify-content:center; font-family:var(--font-display); font-weight:800; font-size:16px; color:#04140f; box-shadow:0 6px 16px rgba(23,184,166,0.35); position:relative;}
+.brand-mark::after{content:""; position:absolute; inset:0; border-radius:10px; border:2px solid rgba(255,255,255,0.35); border-top-color:transparent; animation:spin 6s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.brand-text{font-family:var(--font-display); font-weight:700; font-size:17px;}
+.brand-sub{font-size:10.5px; color:var(--text-3); letter-spacing:1.5px; text-transform:uppercase; margin-top:1px;}
+.nav-group{margin-top:8px;}
+.nav-label{font-size:10.5px; text-transform:uppercase; letter-spacing:1.5px; color:var(--text-3); padding:14px 12px 8px;}
+.nav-item{display:flex; align-items:center; gap:11px; padding:10px 12px; border-radius:10px; font-size:14px; font-weight:500; color:var(--text-2); width:100%; text-align:left; transition:.2s; margin-bottom:2px;}
+.nav-item svg{width:17px; height:17px; flex-shrink:0; opacity:.85;}
+.nav-item:hover{background:var(--card-bg); color:var(--text-1);}
+.nav-item.active{background:linear-gradient(135deg, rgba(23,184,166,0.18), rgba(61,139,253,0.10)); color:var(--text-1); box-shadow:inset 0 0 0 1px rgba(23,184,166,0.3);}
+.nav-item.active svg{opacity:1; color:var(--teal);}
+.sidebar-foot{margin-top:auto; padding-top:16px; border-top:1px solid var(--panel-border);}
+.theme-toggle{display:flex; align-items:center; justify-content:space-between; background:var(--card-bg); border:1px solid var(--panel-border); border-radius:12px; padding:8px 12px; font-size:13px; color:var(--text-2);}
+.switch{width:38px; height:22px; border-radius:20px; background:var(--navy-600); position:relative; transition:.25s;}
+.switch::after{content:""; width:16px; height:16px; border-radius:50%; background:var(--teal); position:absolute; top:3px; left:3px; transition:.25s; box-shadow:0 2px 4px rgba(0,0,0,.3);}
+[data-theme="light"] .switch::after{transform:translateX(16px); background:var(--amber);}
+
+.main{flex:1; min-width:0; padding:24px 32px 60px;}
+.topbar{display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:24px;}
+.page-title{font-family:var(--font-display); font-size:24px; font-weight:700;}
+.page-sub{color:var(--text-3); font-size:13px; margin-top:2px;}
+.mobile-menu-btn{display:none; width:40px; height:40px; border-radius:10px; background:var(--card-bg); border:1px solid var(--panel-border); align-items:center; justify-content:center;}
+.topbar-actions{display:flex; gap:10px; flex-wrap:wrap;}
+.btn{display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border-radius:10px; font-size:13.5px; font-weight:600; border:1px solid var(--panel-border); background:var(--card-bg); color:var(--text-1); transition:.18s;}
+.btn svg{width:15px; height:15px;}
+.btn:hover{transform:translateY(-1px); box-shadow:var(--shadow-lg);}
+.btn-primary{background:linear-gradient(135deg, var(--teal), #119788); color:#04140f; border-color:transparent;}
+.btn-amber{background:linear-gradient(135deg, var(--amber), #d6890f); color:#241300; border-color:transparent;}
+.btn-danger{background:linear-gradient(135deg, var(--red), #c23e52); color:#fff; border-color:transparent;}
+.btn-ghost{background:transparent;}
+.btn-sm{padding:6px 11px; font-size:12.5px;}
+.btn:disabled{opacity:.5; cursor:not-allowed; transform:none !important;}
+
+.panel{background:var(--panel); border:1px solid var(--panel-border); border-radius:var(--radius); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); box-shadow:var(--shadow-lg);}
+
+.stats-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:24px;}
+.stat-card{padding:18px 18px 16px; position:relative; overflow:hidden;}
+.stat-card::before{content:""; position:absolute; top:-30%; right:-30%; width:120px; height:120px; border-radius:50%; background:var(--stat-glow,var(--teal)); opacity:.13; filter:blur(10px);}
+.stat-icon{width:32px; height:32px; border-radius:9px; display:flex; align-items:center; justify-content:center; margin-bottom:10px; background:var(--stat-glow,var(--teal));}
+.stat-icon svg{width:17px;height:17px;}
+.stat-value{font-family:var(--font-display); font-size:25px; font-weight:800; line-height:1; letter-spacing:-.3px;}
+.stat-label{font-size:11.5px; color:var(--text-3); margin-top:5px; text-transform:uppercase; letter-spacing:.6px;}
+.stat-card:nth-child(1){--stat-glow:var(--teal);} .stat-card:nth-child(2){--stat-glow:var(--blue);}
+.stat-card:nth-child(3){--stat-glow:var(--amber);} .stat-card:nth-child(4){--stat-glow:var(--red);}
+.stat-card:nth-child(5){--stat-glow:#a78bfa;}
+
+.cal-panel{padding:20px; margin-bottom:24px;}
+.cal-head{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:18px;}
+.cal-nav{display:flex; align-items:center; gap:10px;}
+.cal-iconbtn{width:34px; height:34px; border-radius:9px; background:var(--card-bg); border:1px solid var(--panel-border); display:flex; align-items:center; justify-content:center; transition:.15s;}
+.cal-iconbtn:hover{background:var(--navy-600);}
+.cal-iconbtn svg{width:16px; height:16px;}
+.cal-month-label{font-family:var(--font-display); font-weight:700; font-size:18px; min-width:170px; text-align:center;}
+.cal-select{padding:7px 10px; border-radius:9px; background:var(--card-bg); border:1px solid var(--panel-border); font-size:13px; font-weight:600;}
+.cal-legend{display:flex; gap:14px; flex-wrap:wrap; font-size:11.5px; color:var(--text-3);}
+.legend-dot{width:9px; height:9px; border-radius:50%; display:inline-block; margin-right:5px;}
+.cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:8px;}
+.cal-dow{text-align:center; font-size:11px; font-weight:700; color:var(--text-3); text-transform:uppercase; letter-spacing:.8px; padding-bottom:4px;}
+.cal-cell{aspect-ratio:1/0.92; border-radius:12px; padding:8px; background:var(--card-bg); border:1px solid var(--panel-border); cursor:pointer; transition:.18s; position:relative; display:flex; flex-direction:column; min-height:70px;}
+.cal-cell:hover{transform:translateY(-2px); border-color:var(--teal); box-shadow:0 8px 20px rgba(23,184,166,0.18);}
+.cal-cell.empty{background:transparent; border:none; cursor:default;}
+.cal-cell.empty:hover{transform:none; box-shadow:none;}
+.cal-cell.today{border-color:var(--teal); box-shadow:0 0 0 2px rgba(23,184,166,0.35) inset;}
+.cal-daynum{font-size:13px; font-weight:700; color:var(--text-2);}
+.cal-cell.today .cal-daynum{color:var(--teal);}
+.cal-tags{margin-top:auto; display:flex; flex-direction:column; gap:3px;}
+.cal-tag{font-size:9.5px; font-weight:700; padding:2px 5px; border-radius:5px; text-align:center; letter-spacing:.3px; text-transform:uppercase; white-space:nowrap; overflow:hidden;}
+.tag-morning{background:rgba(245,165,36,0.18); color:var(--amber);}
+.tag-evening{background:rgba(61,139,253,0.18); color:var(--blue);}
+.tag-night{background:rgba(167,139,250,0.2); color:#a78bfa;}
+.tag-ot{background:rgba(239,90,111,0.18); color:var(--red);}
+.cal-cell.has-ot::after{content:""; position:absolute; top:6px; right:6px; width:6px; height:6px; border-radius:50%; background:var(--amber); box-shadow:0 0 6px var(--amber);}
+
+.section-card{padding:20px;}
+.section-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:10px;}
+.section-title{font-family:var(--font-display); font-weight:700; font-size:15.5px; display:flex; align-items:center; gap:8px;}
+.section-title svg{width:17px;height:17px; color:var(--teal);}
+
+.table-wrap{overflow-x:auto;}
+table{width:100%; border-collapse:collapse; font-size:13px;}
+thead th{text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-3); padding:8px 10px; border-bottom:1px solid var(--panel-border); white-space:nowrap;}
+tbody td{padding:10px 10px; border-bottom:1px solid var(--panel-border); color:var(--text-2); white-space:nowrap;}
+tbody tr:hover{background:var(--card-bg);}
+.badge{padding:3px 9px; border-radius:7px; font-size:11px; font-weight:700;}
+.badge-morning{background:rgba(245,165,36,0.15); color:var(--amber);}
+.badge-evening{background:rgba(61,139,253,0.15); color:var(--blue);}
+.badge-night{background:rgba(167,139,250,0.18); color:#a78bfa;}
+.row-actions{display:flex; gap:6px;}
+.icon-btn{width:28px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center; background:var(--card-bg); border:1px solid var(--panel-border);}
+.icon-btn:hover{background:var(--navy-600);}
+.icon-btn svg{width:13px;height:13px;}
+.empty-row{text-align:center; color:var(--text-3); padding:30px 10px !important; font-size:13px;}
+
+.overlay{position:fixed; inset:0; background:rgba(5,8,16,0.6); backdrop-filter:blur(4px); display:none; align-items:center; justify-content:center; z-index:200; padding:20px;}
+.overlay.show{display:flex; animation:fadeIn .2s ease;}
+@keyframes fadeIn{from{opacity:0;} to{opacity:1;}}
+.modal{width:100%; max-width:540px; max-height:90vh; overflow-y:auto; background:var(--navy-900); border:1px solid var(--panel-border); border-radius:18px; padding:24px; box-shadow:var(--shadow-lg); animation:slideUp .25s ease;}
+[data-theme="light"] .modal{background:#fff;}
+@keyframes slideUp{from{transform:translateY(16px); opacity:0;} to{transform:translateY(0); opacity:1;}}
+.modal-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;}
+.modal-title{font-family:var(--font-display); font-weight:700; font-size:17px;}
+.modal-close{width:30px; height:30px; border-radius:8px; background:var(--card-bg); display:flex; align-items:center; justify-content:center;}
+.modal-sub{font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--text-3); margin:18px 0 10px; display:flex; align-items:center; gap:7px;}
+.modal-sub::after{content:""; flex:1; height:1px; background:var(--panel-border);}
+
+.field{margin-bottom:14px;}
+.field label{display:block; font-size:12px; font-weight:600; color:var(--text-3); margin-bottom:6px; text-transform:uppercase; letter-spacing:.4px;}
+.field input, .field select, .field textarea{width:100%; padding:10px 12px; border-radius:10px; background:var(--card-bg); border:1px solid var(--panel-border); font-size:13.5px; color:var(--text-1);}
+.field input:focus, .field select:focus, .field textarea:focus{outline:2px solid var(--teal); outline-offset:1px;}
+.field textarea{resize:vertical; min-height:60px;}
+.field-row{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+.shift-picker{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;}
+.shift-opt{padding:10px 6px; border-radius:10px; border:1px solid var(--panel-border); text-align:center; font-size:12px; font-weight:700; background:var(--card-bg); transition:.15s;}
+.shift-opt.active[data-shift="Morning"]{background:rgba(245,165,36,0.18); border-color:var(--amber); color:var(--amber);}
+.shift-opt.active[data-shift="Evening"]{background:rgba(61,139,253,0.18); border-color:var(--blue); color:var(--blue);}
+.shift-opt.active[data-shift="Night"]{background:rgba(167,139,250,0.2); border-color:#a78bfa; color:#a78bfa;}
+.modal-foot{display:flex; gap:10px; margin-top:18px;}
+.modal-foot .btn{flex:1; justify-content:center;}
+.calc-box{margin-top:6px; padding:10px 12px; border-radius:10px; background:rgba(245,165,36,0.1); border:1px solid rgba(245,165,36,0.25); font-size:13px; font-weight:700; color:var(--amber); font-family:var(--font-mono);}
+.hint{font-size:11px; color:var(--text-3); margin-top:5px;}
+
+.report-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:20px;}
+.report-mini{padding:16px; text-align:center;}
+.report-mini .v{font-family:var(--font-display); font-size:22px; font-weight:800;}
+.report-mini .l{font-size:11px; color:var(--text-3); margin-top:4px; text-transform:uppercase; letter-spacing:.5px;}
+.printable{background:#fff; color:#111; border-radius:14px; padding:28px; margin-top:10px;}
+.printable h2{font-family:var(--font-display); font-size:20px; margin-bottom:2px;}
+.printable .meta{font-size:12px; color:#555; margin-bottom:18px;}
+.printable table{font-size:12px;}
+.printable thead th{color:#555; border-bottom:2px solid #ddd;}
+.printable tbody td{color:#222; border-bottom:1px solid #eee;}
+.printable .pf-summary{display:flex; gap:24px; margin:16px 0 20px; flex-wrap:wrap;}
+.printable .pf-summary div{font-size:12px;}
+.printable .pf-summary b{display:block; font-size:18px; font-family:var(--font-display);}
+.print-foot{font-size:10.5px; color:#888; margin-top:18px; border-top:1px solid #eee; padding-top:10px;}
+
+.filter-bar{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:18px;}
+.filter-bar input, .filter-bar select{padding:9px 12px; border-radius:10px; background:var(--card-bg); border:1px solid var(--panel-border); font-size:13px;}
+.search-wrap{position:relative; flex:1; min-width:180px;}
+.search-wrap svg{position:absolute; left:11px; top:50%; transform:translateY(-50%); width:14px; height:14px; color:var(--text-3);}
+.search-wrap input{width:100%; padding-left:32px;}
+
+.toast-wrap{position:fixed; bottom:22px; right:22px; z-index:500; display:flex; flex-direction:column; gap:10px;}
+.toast{padding:12px 16px; border-radius:11px; background:var(--navy-800); border:1px solid var(--panel-border); box-shadow:var(--shadow-lg); font-size:13px; font-weight:600; display:flex; align-items:center; gap:9px; animation:toastIn .25s ease; min-width:220px;}
+[data-theme="light"] .toast{background:#fff;}
+@keyframes toastIn{from{transform:translateX(30px); opacity:0;} to{transform:translateX(0); opacity:1;}}
+.toast.success{border-left:3px solid var(--teal);}
+.toast.error{border-left:3px solid var(--red);}
+.toast.info{border-left:3px solid var(--blue);}
+
+.section{display:none;}
+.section.active{display:block; animation:fadeIn .25s ease;}
+footer.app-foot{text-align:center; color:var(--text-3); font-size:11.5px; margin-top:30px;}
+
+@media (max-width:1100px){.stats-grid{grid-template-columns:repeat(3,1fr);} .report-grid{grid-template-columns:1fr 1fr;}}
+@media (max-width:840px){
+  .sidebar{position:fixed; left:-260px; transition:left .25s; box-shadow:var(--shadow-lg);}
+  .sidebar.open{left:0;}
+  .mobile-menu-btn{display:flex;}
+  .main{padding:18px 14px 50px;}
+  .stats-grid{grid-template-columns:repeat(2,1fr);}
+  .cal-grid{gap:5px;}
+  .cal-cell{padding:5px; min-height:54px;}
+  .cal-tag{font-size:8px;}
+  .field-row{grid-template-columns:1fr;}
+  .report-grid{grid-template-columns:1fr;}
+}
+@media print{
+  .sidebar, .topbar, .stats-grid, .filter-bar, .cal-panel, .section-card, .no-print{display:none !important;}
+  body{background:#fff;}
+  .printable{box-shadow:none; padding:0;}
+}
+</style>
+</head>
+<body data-theme="dark">
+
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">SB</div>
+      <div><div class="brand-text">ShiftBoard</div><div class="brand-sub">Workforce Console</div></div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Operations</div>
+      <button class="nav-item active" data-section="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        Dashboard
+      </button>
+      <button class="nav-item" data-section="records">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6M9 16h6M9 8h6"/><rect x="4" y="4" width="16" height="17" rx="2"/></svg>
+        Records
+      </button>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Insights</div>
+      <button class="nav-item" data-section="reports">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19h16M7 19V9m5 10V5m5 14v-7"/></svg>
+        Reports
+      </button>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">System</div>
+      <button class="nav-item" data-section="data">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg>
+        Data & Backup
+      </button>
+    </div>
+    <div class="sidebar-foot">
+      <div class="theme-toggle"><span id="themeLabel">Dark mode</span><button class="switch" id="themeSwitch" aria-label="Toggle theme"></button></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <button class="mobile-menu-btn" id="menuBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <div><div class="page-title" id="pageTitle">Dashboard</div><div class="page-sub" id="pageSub">Plant shift scheduling & overtime tracking</div></div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary" id="addRecordBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          Add / Update Record
+        </button>
+      </div>
+    </div>
+
+    <!-- ============== DASHBOARD ============== -->
+    <section class="section active" id="sec-dashboard">
+      <div class="stats-grid" id="statsGrid"></div>
+
+      <div class="panel cal-panel">
+        <div class="cal-head">
+          <div class="cal-nav">
+            <button class="cal-iconbtn" id="prevMonth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M15 18l-6-6 6-6"/></svg></button>
+            <div class="cal-month-label" id="monthLabel">January 2026</div>
+            <button class="cal-iconbtn" id="nextMonth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M9 18l6-6-6-6"/></svg></button>
+          </div>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <select class="cal-select" id="monthSelect"></select>
+            <select class="cal-select" id="yearSelect"></select>
+            <button class="btn btn-ghost btn-sm" id="todayBtn">Today</button>
+          </div>
+        </div>
+        <div class="cal-legend" style="margin-bottom:14px;">
+          <span><span class="legend-dot" style="background:var(--amber)"></span>Morning</span>
+          <span><span class="legend-dot" style="background:var(--blue)"></span>Evening</span>
+          <span><span class="legend-dot" style="background:#a78bfa"></span>Night</span>
+          <span><span class="legend-dot" style="background:var(--teal); box-shadow:0 0 0 2px rgba(23,184,166,.3)"></span>Today</span>
+          <span><span class="legend-dot" style="background:var(--red)"></span>Overtime logged</span>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+      </div>
+
+      <div class="panel section-card">
+        <div class="section-head">
+          <div class="section-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12h6M9 16h6M9 8h6"/><rect x="4" y="4" width="16" height="17" rx="2"/></svg>
+            Recent Entries
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Shift</th><th>Duty Timing</th><th>OT Timing</th><th>OT Hrs</th><th>Notes</th></tr></thead>
+            <tbody id="recentBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============== RECORDS ============== -->
+    <section class="section" id="sec-records">
+      <div class="panel section-card">
+        <div class="filter-bar">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input type="text" id="recSearch" placeholder="Search by date (e.g. 2026-03-12)...">
+          </div>
+          <select id="recMonthFilter"></select>
+          <select id="recYearFilter"></select>
+          <select id="recShiftFilter">
+            <option value="">All Shifts</option>
+            <option value="Morning">Morning</option>
+            <option value="Evening">Evening</option>
+            <option value="Night">Night</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" id="clearRecFilters">Clear</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Day</th><th>Shift</th><th>Duty Start</th><th>Duty End</th><th>OT Start</th><th>OT End</th><th>OT Hrs</th><th>Notes</th><th>Actions</th></tr></thead>
+            <tbody id="recordsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============== REPORTS ============== -->
+    <section class="section" id="sec-reports">
+      <div class="panel section-card" style="margin-bottom:20px;">
+        <div class="filter-bar" style="margin-bottom:0;">
+          <select id="reportMonth"></select>
+          <select id="reportYear"></select>
+          <button class="btn btn-primary btn-sm" id="generateReportBtn">Generate Report</button>
+          <button class="btn btn-sm" id="printReportBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg>
+            Print / Save as PDF
+          </button>
+          <button class="btn btn-sm" id="exportXlsxBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+            Export Excel (.xlsx)
+          </button>
+        </div>
+      </div>
+      <div class="printable" id="printArea">
+        <h2 id="rptTitle">Monthly Workforce Report — January 2026</h2>
+        <div class="meta" id="rptMeta">Generated on — • Department: Operations</div>
+        <div class="pf-summary" id="rptSummary"></div>
+        <table style="margin-bottom:18px;">
+          <thead><tr><th>Date</th><th>Day</th><th>Shift</th><th>Duty Timing</th><th>Duty Hrs</th><th>OT Timing</th><th>OT Hrs</th><th>Notes</th></tr></thead>
+          <tbody id="rptBody"></tbody>
+        </table>
+        <div class="print-foot">ShiftBoard Workforce Console — Auto-generated report from locally stored records.</div>
+      </div>
+    </section>
+
+    <!-- ============== DATA / BACKUP ============== -->
+    <section class="section" id="sec-data">
+      <div class="report-grid" style="grid-template-columns:1fr 1fr;">
+        <div class="panel section-card">
+          <div class="section-title" style="margin-bottom:14px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+            Backup & Restore
+          </div>
+          <p style="font-size:13px; color:var(--text-2); margin-bottom:16px; line-height:1.7;">
+            Records auto-save to this browser's Local Storage. Export a JSON backup before clearing browser data or switching devices.
+          </p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-primary" id="exportJsonBtn">Export JSON Backup</button>
+            <button class="btn" id="importJsonBtn">Import JSON Backup</button>
+            <input type="file" id="importJsonFile" accept=".json" style="display:none;">
+          </div>
+        </div>
+        <div class="panel section-card">
+          <div class="section-title" style="margin-bottom:14px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg>
+            Danger Zone
+          </div>
+          <p style="font-size:13px; color:var(--text-2); margin-bottom:16px; line-height:1.7;">
+            Permanently deletes every record stored in this browser. Export a backup first if needed.
+          </p>
+          <button class="btn btn-danger" id="resetDataBtn">Reset All Data</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="app-foot">ShiftBoard Workforce Console · Data stored locally in your browser · No data leaves this device</footer>
+  </main>
+</div>
+
+<!-- ===================== RECORD MODAL (Duty + Overtime combined) ===================== -->
+<div class="overlay" id="recOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="recModalTitle">Add / Update Daily Record</div>
+      <button class="modal-close" id="closeRecModal" type="button">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <form id="recordForm" novalidate>
+      <input type="hidden" id="recEditId">
+
+      <div class="field">
+        <label>Date</label>
+        <input type="date" id="recDate" required>
+        <div class="hint" id="dateExistsHint" style="display:none; color:var(--amber);">A record already exists for this date — saving will update it.</div>
+      </div>
+
+      <div class="modal-sub">Duty Shift</div>
+      <div class="field">
+        <label>Shift Type</label>
+        <div class="shift-picker">
+          <button type="button" class="shift-opt" data-shift="Morning">☀ Morning</button>
+          <button type="button" class="shift-opt" data-shift="Evening">🌤 Evening</button>
+          <button type="button" class="shift-opt" data-shift="Night">🌙 Night</button>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Shift Start</label><input type="time" id="shiftStart"></div>
+        <div class="field"><label>Shift End</label><input type="time" id="shiftEnd"></div>
+      </div>
+
+      <div class="modal-sub">Overtime (optional)</div>
+      <div class="field-row">
+        <div class="field"><label>OT Start</label><input type="time" id="otStart"></div>
+        <div class="field"><label>OT End</label><input type="time" id="otEnd"></div>
+      </div>
+      <div class="calc-box" id="otCalcBox">Overtime duration: 0h 0m</div>
+
+      <div class="field" style="margin-top:14px;">
+        <label>Notes / Remarks</label>
+        <textarea id="recNotes" placeholder="e.g. Covered D-45 column, handover to night shift..."></textarea>
+      </div>
+
+      <div class="modal-foot">
+        <button type="button" class="btn" id="cancelRecBtn">Cancel</button>
+        <button type="button" class="btn btn-primary" id="saveRecordBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+          Save Record
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   SHIFTBOARD — Employee Duty & Overtime Management Console
+   Single-file app. One unified record per calendar date (duty + OT).
+   Persisted to localStorage. No backend required.
+   ===================================================================== */
+
+const STORAGE_KEY = 'shiftboard_records_v2';
+const THEME_KEY = 'shiftboard_theme_v1';
+const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DOW_NAMES = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+
+/* records: { "YYYY-MM-DD": {id,date,month,year,shift,shiftStart,shiftEnd,otStart,otEnd,otHours,notes,updatedAt} }
+   Keyed by date so saving the same date always updates — guarantees no duplicates. */
+let records = {};
+let storageAvailable = true;
+
+const today = new Date();
+let viewYear = today.getFullYear();
+let viewMonth = today.getMonth();
+let selectedShift = 'Morning';
+
+/** Load saved records object from localStorage. Returns {} on any failure. */
+function loadRecords(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  }catch(err){
+    console.error('ShiftBoard: failed to load records from localStorage', err);
+    return {};
+  }
+}
+
+/** Persist the records object to localStorage. Never throws — falls back to in-memory only and warns once. */
+function persistRecords(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    storageAvailable = true;
+    return true;
+  }catch(err){
+    if(storageAvailable){
+      console.warn('ShiftBoard: localStorage write failed, data will only persist for this session.', err);
+      toast('Storage blocked in this preview — download the file and open it in a normal browser tab to save permanently.', 'error');
+    }
+    storageAvailable = false;
+    return false;
+  }
+}
+
+function pad2(n){ return String(n).padStart(2,'0'); }
+function toISODate(d){ return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
+
+/** Decimal-hour difference between two "HH:MM" strings. Handles overnight shifts crossing midnight. */
+function diffHours(startStr, endStr){
+  if(!startStr || !endStr) return 0;
+  const [sh,sm] = startStr.split(':').map(Number);
+  const [eh,em] = endStr.split(':').map(Number);
+  if([sh,sm,eh,em].some(n => Number.isNaN(n))) return 0;
+  let startMin = sh*60+sm, endMin = eh*60+em;
+  if(endMin <= startMin) endMin += 24*60;
+  return (endMin - startMin)/60;
+}
+
+function formatHM(decHours){
+  const totalMin = Math.round((decHours||0)*60);
+  return `${Math.floor(totalMin/60)}h ${totalMin%60}m`;
+}
+function fmtDate(iso){ return new Date(iso+'T00:00:00').toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'}); }
+function dowName(iso){ return DOW_NAMES[new Date(iso+'T00:00:00').getDay()]; }
+
+/** Show a transient toast notification in the bottom-right corner. */
+function toast(msg, type='success'){
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(),300); }, 2800);
+}
+
+function isInView(iso){
+  const d = new Date(iso+'T00:00:00');
+  return d.getFullYear()===viewYear && d.getMonth()===viewMonth;
+}
+
+function initTheme(){ setTheme(localStorage.getItem(THEME_KEY) || 'dark'); }
+function setTheme(t){
+  document.body.setAttribute('data-theme', t);
+  try{ localStorage.setItem(THEME_KEY, t); }catch(e){ /* non-critical */ }
+  document.getElementById('themeLabel').textContent = t==='dark' ? 'Dark mode' : 'Light mode';
+}
+
+const SECTIONS = ['dashboard','records','reports','data'];
+const TITLES = {
+  dashboard:['Dashboard','Plant shift scheduling & overtime tracking'],
+  records:['Records','All logged duty & overtime entries, searchable and editable'],
+  reports:['Reports','Monthly attendance, duty & overtime summaries'],
+  data:['Data & Backup','Local storage management, export and restore'],
+};
+
+function goToSection(sec){
+  document.querySelectorAll('.nav-item').forEach(b=> b.classList.toggle('active', b.dataset.section===sec));
+  SECTIONS.forEach(s=> document.getElementById('sec-'+s).classList.toggle('active', s===sec));
+  document.getElementById('pageTitle').textContent = TITLES[sec][0];
+  document.getElementById('pageSub').textContent = TITLES[sec][1];
+  document.getElementById('sidebar').classList.remove('open');
+  if(sec==='records') renderRecordsTable();
+  if(sec==='reports') generateReport();
+}
+
+function populateMonthYearSelectors(){
+  const monthSelects = ['monthSelect','recMonthFilter','reportMonth'];
+  const yearSelects  = ['yearSelect','recYearFilter','reportYear'];
+  monthSelects.forEach(id=>{
+    const sel = document.getElementById(id);
+    const withAll = (id!=='monthSelect' && id!=='reportMonth');
+    sel.innerHTML = (withAll ? '<option value="">All Months</option>' : '') +
+      MONTH_NAMES.map((m,i)=>`<option value="${i}">${m}</option>`).join('');
+  });
+  const years = [];
+  for(let y=today.getFullYear()-3; y<=today.getFullYear()+3; y++) years.push(y);
+  yearSelects.forEach(id=>{
+    const sel = document.getElementById(id);
+    const withAll = (id!=='yearSelect' && id!=='reportYear');
+    sel.innerHTML = (withAll ? '<option value="">All Years</option>' : '') +
+      years.map(y=>`<option value="${y}">${y}</option>`).join('');
+  });
+  document.getElementById('monthSelect').value = viewMonth;
+  document.getElementById('yearSelect').value = viewYear;
+  document.getElementById('reportMonth').value = viewMonth;
+  document.getElementById('reportYear').value = viewYear;
+}
+
+/** Move the calendar view by N months, auto-rolling the year (Dec -> Jan and back). */
+function stepMonth(delta){
+  viewMonth += delta;
+  if(viewMonth > 11){ viewMonth = 0; viewYear++; }
+  if(viewMonth < 0){ viewMonth = 11; viewYear--; }
+  document.getElementById('monthSelect').value = viewMonth;
+  document.getElementById('yearSelect').value = viewYear;
+  refreshAll();
+}
+
+function renderCalendar(){
+  document.getElementById('monthLabel').textContent = `${MONTH_NAMES[viewMonth]} ${viewYear}`;
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = '';
+  DOW_NAMES.forEach(d=>{
+    const el = document.createElement('div'); el.className='cal-dow'; el.textContent=d; grid.appendChild(el);
+  });
+
+  const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
+
+  for(let i=0;i<firstDow;i++){ const el=document.createElement('div'); el.className='cal-cell empty'; grid.appendChild(el); }
+
+  for(let day=1; day<=daysInMonth; day++){
+    const iso = `${viewYear}-${pad2(viewMonth+1)}-${pad2(day)}`;
+    const rec = records[iso];
+    const cell = document.createElement('div');
+    cell.className = 'cal-cell';
+    if(iso === toISODate(today)) cell.classList.add('today');
+    if(rec && rec.otHours > 0) cell.classList.add('has-ot');
+
+    let tagsHtml = '';
+    if(rec && rec.shift) tagsHtml += `<span class="cal-tag tag-${rec.shift.toLowerCase()}">${rec.shift}</span>`;
+    if(rec && rec.otHours > 0) tagsHtml += `<span class="cal-tag tag-ot">OT ${formatHM(rec.otHours)}</span>`;
+
+    cell.innerHTML = `<span class="cal-daynum">${day}</span><div class="cal-tags">${tagsHtml}</div>`;
+    cell.addEventListener('click', ()=> openRecordModal(iso));
+    grid.appendChild(cell);
+  }
+}
+
+function refreshDashboard(){
+  const monthRecs = Object.values(records).filter(r=> isInView(r.date));
+  const totalDutyDays = monthRecs.filter(r=> r.shift).length;
+  const totalDutyHours = monthRecs.reduce((s,r)=> s + diffHours(r.shiftStart, r.shiftEnd), 0);
+  const totalOtHours = monthRecs.reduce((s,r)=> s + (r.otHours||0), 0);
+  const daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
+  const attendancePct = daysInMonth ? Math.min(100, Math.round((totalDutyDays/daysInMonth)*100)) : 0;
+
+  const stats = [
+    {icon:iconCalendarCheck(), value:totalDutyDays, label:'Total Duty Days'},
+    {icon:iconClock(), value:formatHM(totalDutyHours), label:'Total Duty Hours'},
+    {icon:iconBolt(), value:formatHM(totalOtHours), label:'Total Overtime'},
+    {icon:iconPercent(), value:attendancePct+'%', label:'Attendance Rate'},
+    {icon:iconStack(), value:formatHM(totalDutyHours+totalOtHours), label:'Combined Hours'},
+  ];
+  document.getElementById('statsGrid').innerHTML = stats.map(s=>`
+    <div class="panel stat-card">
+      <div class="stat-icon">${s.icon}</div>
+      <div class="stat-value">${s.value}</div>
+      <div class="stat-label">${s.label}</div>
+    </div>`).join('');
+
+  const recent = Object.values(records).sort((a,b)=> b.date.localeCompare(a.date)).slice(0,8);
+  document.getElementById('recentBody').innerHTML = recent.length ? recent.map(r=>`
+    <tr>
+      <td>${fmtDate(r.date)}</td>
+      <td>${r.shift ? `<span class="badge badge-${r.shift.toLowerCase()}">${r.shift}</span>` : '—'}</td>
+      <td>${r.shiftStart && r.shiftEnd ? r.shiftStart+' – '+r.shiftEnd : '—'}</td>
+      <td>${r.otStart && r.otEnd ? r.otStart+' – '+r.otEnd : '—'}</td>
+      <td>${r.otHours ? formatHM(r.otHours) : '—'}</td>
+      <td style="max-width:160px; overflow:hidden; text-overflow:ellipsis;">${r.notes||'—'}</td>
+    </tr>`).join('') : `<tr><td class="empty-row" colspan="6">No records yet. Click "Add / Update Record" to get started.</td></tr>`;
+}
+
+function iconCalendarCheck(){return `<svg viewBox="0 0 24 24" fill="none" stroke="#04140f" stroke-width="2.2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M9 15l2 2 4-4"/></svg>`;}
+function iconClock(){return `<svg viewBox="0 0 24 24" fill="none" stroke="#04140f" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>`;}
+function iconBolt(){return `<svg viewBox="0 0 24 24" fill="none" stroke="#04140f" stroke-width="2.2"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>`;}
+function iconPercent(){return `<svg viewBox="0 0 24 24" fill="none" stroke="#04140f" stroke-width="2.2"><path d="M19 5L5 19M7 6a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM17 15a1.5 1.5 0 110 3 1.5 1.5 0 010-3z"/></svg>`;}
+function iconStack(){return `<svg viewBox="0 0 24 24" fill="none" stroke="#04140f" stroke-width="2.2"><path d="M12 2l9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5"/></svg>`;}
+
+/** Re-renders every dynamic part of the UI. Called after any data change. */
+function refreshAll(){
+  renderCalendar();
+  refreshDashboard();
+  if(document.getElementById('sec-records').classList.contains('active')) renderRecordsTable();
+  if(document.getElementById('sec-reports').classList.contains('active')) generateReport();
+}
+
+const recOverlay = document.getElementById('recOverlay');
+
+/** Open the combined duty+overtime modal. If a record exists for `iso`, pre-fill it for editing. */
+function openRecordModal(iso){
+  const form = document.getElementById('recordForm');
+  form.reset();
+  document.getElementById('recEditId').value = '';
+  document.getElementById('dateExistsHint').style.display = 'none';
+  selectedShift = 'Morning';
+  document.querySelectorAll('.shift-opt').forEach(b=> b.classList.toggle('active', b.dataset.shift==='Morning'));
+  updateOtCalc();
+
+  const dateInput = document.getElementById('recDate');
+  dateInput.value = iso || toISODate(today);
+
+  const existing = records[dateInput.value];
+  if(existing){
+    document.getElementById('recModalTitle').textContent = 'Edit Daily Record';
+    document.getElementById('recEditId').value = existing.id;
+    document.getElementById('dateExistsHint').style.display = 'block';
+    selectedShift = existing.shift || 'Morning';
+    document.querySelectorAll('.shift-opt').forEach(b=> b.classList.toggle('active', b.dataset.shift===selectedShift));
+    document.getElementById('shiftStart').value = existing.shiftStart || '';
+    document.getElementById('shiftEnd').value = existing.shiftEnd || '';
+    document.getElementById('otStart').value = existing.otStart || '';
+    document.getElementById('otEnd').value = existing.otEnd || '';
+    document.getElementById('recNotes').value = existing.notes || '';
+    updateOtCalc();
+  }else{
+    document.getElementById('recModalTitle').textContent = 'Add Daily Record';
+  }
+  recOverlay.classList.add('show');
+  setTimeout(()=> dateInput.focus(), 50);
+}
+function closeRecordModal(){ recOverlay.classList.remove('show'); }
+
+/** Updates the date-exists hint live as the user changes the date field. */
+function checkDateExists(){
+  const iso = document.getElementById('recDate').value;
+  const editId = document.getElementById('recEditId').value;
+  const existing = records[iso];
+  const hint = document.getElementById('dateExistsHint');
+  if(existing && existing.id !== editId){
+    hint.style.display = 'block';
+    document.getElementById('recEditId').value = existing.id;
+  }else if(!existing){
+    hint.style.display = 'none';
+  }
+}
+
+/** Live-recalculate the OT duration box as the user edits OT start/end. */
+function updateOtCalc(){
+  const s = document.getElementById('otStart').value;
+  const e = document.getElementById('otEnd').value;
+  document.getElementById('otCalcBox').textContent = `Overtime duration: ${formatHM(diffHours(s,e))}`;
+}
+
+/** Handle the Save Record form submission: validate, build the record, upsert by date, persist, refresh UI. */
+function handleSaveRecord(evt){
+  if(evt && evt.preventDefault) evt.preventDefault();
+  try{
+    doSaveRecord();
+  }catch(err){
+    console.error('ShiftBoard: save failed with an error', err);
+    toast('Save failed: ' + (err && err.message ? err.message : 'unknown error'), 'error');
+  }
+}
+
+/** Actual save logic, separated so it can be called from submit OR a direct click fallback. */
+function doSaveRecord(){
+  const dateVal = document.getElementById('recDate').value;
+  if(!dateVal){ toast('Please select a date before saving.', 'error'); return; }
+
+  const shiftStart = document.getElementById('shiftStart').value;
+  const shiftEnd = document.getElementById('shiftEnd').value;
+  const otStart = document.getElementById('otStart').value;
+  const otEnd = document.getElementById('otEnd').value;
+  const notes = document.getElementById('recNotes').value.trim();
+
+  if(!shiftStart && !shiftEnd && !otStart && !otEnd){
+    toast('Enter at least a shift timing or an overtime timing.', 'error');
+    return;
+  }
+  if((shiftStart && !shiftEnd) || (!shiftStart && shiftEnd)){
+    toast('Please fill both Shift Start and Shift End.', 'error');
+    return;
+  }
+  if((otStart && !otEnd) || (!otStart && otEnd)){
+    toast('Please fill both OT Start and OT End.', 'error');
+    return;
+  }
+
+  const dObj = new Date(dateVal+'T00:00:00');
+  const otHours = (otStart && otEnd) ? diffHours(otStart, otEnd) : 0;
+  const editId = document.getElementById('recEditId').value;
+  const existingByDate = records[dateVal];
+  const id = editId || (existingByDate ? existingByDate.id : 'rec_' + Date.now().toString(36) + Math.random().toString(36).slice(2,7));
+
+  records[dateVal] = {
+    id,
+    date: dateVal,
+    month: dObj.getMonth()+1,
+    year: dObj.getFullYear(),
+    shift: (shiftStart && shiftEnd) ? selectedShift : (existingByDate ? existingByDate.shift : ''),
+    shiftStart, shiftEnd,
+    otStart, otEnd, otHours,
+    notes,
+    updatedAt: new Date().toISOString()
+  };
+
+  const ok = persistRecords();
+  closeRecordModal();
+  refreshAll();
+  toast(ok ? 'Record saved successfully.' : 'Record saved for this session (storage blocked here).', ok ? 'success' : 'info');
+}
+
+function renderRecordsTable(){
+  const search = document.getElementById('recSearch').value.trim();
+  const monthF = document.getElementById('recMonthFilter').value;
+  const yearF = document.getElementById('recYearFilter').value;
+  const shiftF = document.getElementById('recShiftFilter').value;
+
+  let rows = Object.values(records).sort((a,b)=> b.date.localeCompare(a.date));
+  if(search) rows = rows.filter(r=> r.date.includes(search));
+  if(monthF!=='') rows = rows.filter(r=> (r.month-1) === +monthF);
+  if(yearF!=='') rows = rows.filter(r=> r.year === +yearF);
+  if(shiftF) rows = rows.filter(r=> r.shift === shiftF);
+
+  document.getElementById('recordsBody').innerHTML = rows.length ? rows.map(r=>`
+    <tr>
+      <td>${fmtDate(r.date)}</td>
+      <td>${dowName(r.date)}</td>
+      <td>${r.shift ? `<span class="badge badge-${r.shift.toLowerCase()}">${r.shift}</span>` : '—'}</td>
+      <td>${r.shiftStart||'—'}</td>
+      <td>${r.shiftEnd||'—'}</td>
+      <td>${r.otStart||'—'}</td>
+      <td>${r.otEnd||'—'}</td>
+      <td>${r.otHours ? formatHM(r.otHours) : '—'}</td>
+      <td style="max-width:160px; overflow:hidden; text-overflow:ellipsis;">${r.notes||'—'}</td>
+      <td>
+        <div class="row-actions">
+          <button class="icon-btn" data-edit="${r.date}" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg></button>
+          <button class="icon-btn" data-delete="${r.date}" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6"/></svg></button>
+        </div>
+      </td>
+    </tr>`).join('') : `<tr><td class="empty-row" colspan="10">No records match your filters.</td></tr>`;
+
+  document.querySelectorAll('[data-edit]').forEach(btn=>{
+    btn.addEventListener('click', ()=> openRecordModal(btn.dataset.edit));
+  });
+  document.querySelectorAll('[data-delete]').forEach(btn=>{
+    btn.addEventListener('click', ()=> deleteRecord(btn.dataset.delete));
+  });
+}
+
+/** Delete the record for a given date key after confirmation. */
+function deleteRecord(iso){
+  if(!confirm(`Delete the record for ${fmtDate(iso)}? This cannot be undone.`)) return;
+  delete records[iso];
+  persistRecords();
+  refreshAll();
+  toast('Record deleted.', 'info');
+}
+
+/** Build the printable monthly report for the selected month/year and compute summary totals. */
+function generateReport(){
+  const m = +document.getElementById('reportMonth').value;
+  const y = +document.getElementById('reportYear').value;
+
+  const monthRecs = Object.values(records)
+    .filter(r=> (r.month-1)===m && r.year===y)
+    .sort((a,b)=> a.date.localeCompare(b.date));
+
+  const daysInMonth = new Date(y, m+1, 0).getDate();
+  const totalDutyHours = monthRecs.reduce((s,r)=> s + diffHours(r.shiftStart, r.shiftEnd), 0);
+  const totalOtHours = monthRecs.reduce((s,r)=> s + (r.otHours||0), 0);
+  const dutyDays = monthRecs.filter(r=> r.shift).length;
+  const attendancePct = daysInMonth ? Math.round((dutyDays/daysInMonth)*100) : 0;
+
+  document.getElementById('rptTitle').textContent = `Monthly Workforce Report — ${MONTH_NAMES[m]} ${y}`;
+  document.getElementById('rptMeta').textContent = `Generated on ${new Date().toLocaleString('en-GB')} • Source: ShiftBoard local records`;
+  document.getElementById('rptSummary').innerHTML = `
+    <div><b>${dutyDays}</b>Duty Days</div>
+    <div><b>${formatHM(totalDutyHours)}</b>Duty Hours</div>
+    <div><b>${formatHM(totalOtHours)}</b>Overtime Hours</div>
+    <div><b>${formatHM(totalDutyHours+totalOtHours)}</b>Combined Hours</div>
+    <div><b>${attendancePct}%</b>Attendance</div>
+  `;
+  document.getElementById('rptBody').innerHTML = monthRecs.length ? monthRecs.map(r=> `
+    <tr>
+      <td>${fmtDate(r.date)}</td>
+      <td>${dowName(r.date)}</td>
+      <td>${r.shift||'—'}</td>
+      <td>${r.shiftStart&&r.shiftEnd ? r.shiftStart+' - '+r.shiftEnd : '—'}</td>
+      <td>${r.shiftStart&&r.shiftEnd ? formatHM(diffHours(r.shiftStart,r.shiftEnd)) : '—'}</td>
+      <td>${r.otStart&&r.otEnd ? r.otStart+' - '+r.otEnd : '—'}</td>
+      <td>${r.otHours ? formatHM(r.otHours) : '—'}</td>
+      <td>${r.notes||'—'}</td>
+    </tr>`).join('') : `<tr><td class="empty-row" colspan="8">No records found for this period.</td></tr>`;
+}
+
+/** Export the currently selected month's report as an .xlsx workbook via SheetJS. */
+function exportXlsx(){
+  const m = +document.getElementById('reportMonth').value;
+  const y = +document.getElementById('reportYear').value;
+  const monthRecs = Object.values(records)
+    .filter(r=> (r.month-1)===m && r.year===y)
+    .sort((a,b)=> a.date.localeCompare(b.date));
+
+  if(!monthRecs.length){ toast('No data to export for this period.', 'error'); return; }
+
+  const rows = monthRecs.map(r=>({
+    Date: r.date,
+    Day: dowName(r.date),
+    Shift: r.shift || '',
+    'Shift Start': r.shiftStart || '',
+    'Shift End': r.shiftEnd || '',
+    'Duty Hours': +diffHours(r.shiftStart, r.shiftEnd).toFixed(2),
+    'OT Start': r.otStart || '',
+    'OT End': r.otEnd || '',
+    'OT Hours': +(r.otHours||0).toFixed(2),
+    Notes: r.notes || ''
+  }));
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols'] = [{wch:12},{wch:6},{wch:9},{wch:10},{wch:10},{wch:10},{wch:9},{wch:9},{wch:9},{wch:30}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Report');
+  XLSX.writeFile(wb, `ShiftBoard_Report_${MONTH_NAMES[m]}_${y}.xlsx`);
+  toast('Excel report exported.', 'success');
+}
+
+function exportJsonBackup(){
+  const backup = { exportedAt: new Date().toISOString(), records };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `shiftboard_backup_${toISODate(today)}.json`;
+  a.click();
+  toast('JSON backup downloaded.', 'success');
+}
+
+function importJsonBackup(file){
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const data = JSON.parse(reader.result);
+      if(!data.records || typeof data.records !== 'object') throw new Error('Invalid format');
+      if(!confirm('Importing will replace all current data with this backup. Continue?')) return;
+      records = data.records;
+      persistRecords();
+      refreshAll();
+      toast('Backup restored successfully.', 'success');
+    }catch(err){
+      toast('Invalid backup file.', 'error');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function resetAllData(){
+  if(!confirm('This will permanently delete ALL records. Continue?')) return;
+  if(!confirm('Are you absolutely sure? This action cannot be undone.')) return;
+  records = {};
+  persistRecords();
+  refreshAll();
+  toast('All data has been reset.', 'info');
+}
+
+function wireEvents(){
+  document.querySelectorAll('.nav-item').forEach(btn=>{
+    btn.addEventListener('click', ()=> goToSection(btn.dataset.section));
+  });
+  document.getElementById('menuBtn').addEventListener('click', ()=> document.getElementById('sidebar').classList.toggle('open'));
+
+  document.getElementById('themeSwitch').addEventListener('click', ()=>{
+    setTheme(document.body.getAttribute('data-theme')==='dark' ? 'light' : 'dark');
+  });
+
+  document.getElementById('prevMonth').addEventListener('click', ()=> stepMonth(-1));
+  document.getElementById('nextMonth').addEventListener('click', ()=> stepMonth(1));
+  document.getElementById('todayBtn').addEventListener('click', ()=>{
+    viewYear = today.getFullYear(); viewMonth = today.getMonth();
+    document.getElementById('monthSelect').value = viewMonth;
+    document.getElementById('yearSelect').value = viewYear;
+    refreshAll();
+  });
+  document.getElementById('monthSelect').addEventListener('change', e=>{ viewMonth = +e.target.value; refreshAll(); });
+  document.getElementById('yearSelect').addEventListener('change', e=>{ viewYear = +e.target.value; refreshAll(); });
+
+  document.getElementById('addRecordBtn').addEventListener('click', ()=> openRecordModal(toISODate(today)));
+  document.getElementById('closeRecModal').addEventListener('click', closeRecordModal);
+  document.getElementById('cancelRecBtn').addEventListener('click', closeRecordModal);
+  recOverlay.addEventListener('click', e=>{ if(e.target===recOverlay) closeRecordModal(); });
+  document.getElementById('recDate').addEventListener('change', checkDateExists);
+
+  document.querySelectorAll('.shift-opt').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      selectedShift = btn.dataset.shift;
+      document.querySelectorAll('.shift-opt').forEach(b=> b.classList.toggle('active', b===btn));
+    });
+  });
+
+  document.getElementById('otStart').addEventListener('input', updateOtCalc);
+  document.getElementById('otEnd').addEventListener('input', updateOtCalc);
+
+  // THE SAVE BUTTON — bound to the form's submit event (fires on click of the submit button or Enter key),
+  // plus a direct click fallback in case anything ever interferes with native form submission.
+  document.getElementById('recordForm').addEventListener('submit', handleSaveRecord);
+  document.getElementById('saveRecordBtn').addEventListener('click', function(e){
+    e.preventDefault();
+    handleSaveRecord(e);
+  });
+
+  ['recSearch','recMonthFilter','recYearFilter','recShiftFilter'].forEach(id=>{
+    document.getElementById(id).addEventListener('input', renderRecordsTable);
+    document.getElementById(id).addEventListener('change', renderRecordsTable);
+  });
+  document.getElementById('clearRecFilters').addEventListener('click', ()=>{
+    document.getElementById('recSearch').value='';
+    document.getElementById('recMonthFilter').value='';
+    document.getElementById('recYearFilter').value='';
+    document.getElementById('recShiftFilter').value='';
+    renderRecordsTable();
+  });
+
+  document.getElementById('generateReportBtn').addEventListener('click', generateReport);
+  document.getElementById('reportMonth').addEventListener('change', generateReport);
+  document.getElementById('reportYear').addEventListener('change', generateReport);
+  document.getElementById('printReportBtn').addEventListener('click', ()=> window.print());
+  document.getElementById('exportXlsxBtn').addEventListener('click', exportXlsx);
+
+  document.getElementById('exportJsonBtn').addEventListener('click', exportJsonBackup);
+  document.getElementById('importJsonBtn').addEventListener('click', ()=> document.getElementById('importJsonFile').click());
+  document.getElementById('importJsonFile').addEventListener('change', e=>{
+    if(e.target.files[0]) importJsonBackup(e.target.files[0]);
+    e.target.value = '';
+  });
+  document.getElementById('resetDataBtn').addEventListener('click', resetAllData);
+}
+
+function init(){
+  initTheme();
+  records = loadRecords();
+  populateMonthYearSelectors();
+  wireEvents();
+  refreshAll();
+}
+
+if(document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', init);
+}else{
+  init();
+}
+</script>
+</body>
+</html>
